@@ -11,6 +11,7 @@ Instagram video → recipe converter. Next.js 16 app router, deployed on Vercel.
 
 ## Architecture
 - `app/page.tsx` — client UI: URL input → video download → frame extraction → recipe display + save
+- `app/recipes/[id]/page.tsx` — a recipe's own page (`/recipes/<id>`), rendered by the shared `app/recipe-view.tsx`
 - `app/api/download-video` — POST: picks the video item, streams full mp4 back to browser
 - `app/api/video-info` — POST: returns the post's title + caption
 - `app/api/extract-recipe` — POST: sends frames to Claude vision, returns recipe JSON
