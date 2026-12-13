@@ -14,3 +14,14 @@ export interface Recipe {
   notes?: string;
   savedAt: string;
 }
+
+/** What the list screen needs: no frames, so it stays small however many recipes are saved. */
+export interface RecipeSummary {
+  id: string;
+  title: string;
+  igUrl: string;
+  savedAt: string;
+  ingredientCount: number;
+  stepCount: number;
+  hasThumb: boolean;
+}

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { getRecipes } from "@/lib/kv";
+import { getRecipeSummaries } from "@/lib/kv";
 
 export async function GET() {
   try {
-    const recipes = await getRecipes();
+    const recipes = await getRecipeSummaries();
     return NextResponse.json({ recipes });
   } catch {
     return NextResponse.json({ recipes: [] });

@@ -1,5 +1,5 @@
 import { Redis } from "@upstash/redis";
-import type { Recipe } from "./types";
+import type { Recipe, RecipeSummary } from "./types";
 
 const kv = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL!,
@@ -7,8 +7,19 @@ const kv = new Redis({
   cache: "no-store",
 });
 
+const summarize = (r: Recipe): RecipeSummary => ({
+  id: r.id,
+  title: r.title,
+  igUrl: r.igUrl,
+  savedAt: r.savedAt,
+  ingredientCount: r.ingredients.length,
+  stepCount: r.steps.length,
+  hasThumb: !!r.stepFrames?.[0],
+});
+
 export async function saveRecipe(recipe: Recipe): Promise<void> {
   await kv.set(`recipe:${recipe.id}`, recipe);
+  await kv.hset("recipe-summaries", { [recipe.id]: summarize(recipe) });
   // A retry of the same id should not add a second copy to the list.
   await kv.lrem("recipes", 0, recipe.id);
   await kv.lpush("recipes", recipe.id);
@@ -21,12 +32,31 @@ export async function getRecipes(): Promise<Recipe[]> {
   return recipes.filter((r): r is Recipe => r !== null);
 }
 
+/** The list, newest first. Summaries are kept apart from the recipes because recipes carry megabytes of frames. */
+export async function getRecipeSummaries(): Promise<RecipeSummary[]> {
+  const ids = await kv.lrange<string>("recipes", 0, -1);
+  if (!ids.length) return [];
+  const stored = await kv.hmget<Record<string, RecipeSummary>>("recipe-summaries", ...ids);
+  const found = new Map(Object.entries(stored ?? {}).filter(([, v]) => v));
+  // Recipes saved before summaries existed: build theirs once, then they are fast too.
+  const missing = ids.filter((id) => !found.has(id));
+  if (missing.length) {
+    const recipes = await Promise.all(missing.map((id) => kv.get<Recipe>(`recipe:${id}`)));
+    const built: Record<string, RecipeSummary> = {};
+    for (const r of recipes) if (r) built[r.id] = summarize(r);
+    if (Object.keys(built).length) await kv.hset("recipe-summaries", built);
+    for (const [id, s] of Object.entries(built)) found.set(id, s);
+  }
+  return ids.map((id) => found.get(id)).filter((s): s is RecipeSummary => !!s);
+}
+
 export async function getRecipe(id: string): Promise<Recipe | null> {
   return kv.get<Recipe>(`recipe:${id}`);
 }
 
 export async function deleteRecipe(id: string): Promise<void> {
   await kv.del(`recipe:${id}`);
+  await kv.hdel("recipe-summaries", id);
   await kv.lrem("recipes", 0, id);
 }
 

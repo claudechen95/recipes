@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deleteRecipe, getRecipe, getRecipes } from "@/lib/kv";
+import { deleteRecipe, getRecipe, getRecipeSummaries } from "@/lib/kv";
 import { removeCachedVideo, shortcode } from "@/lib/videos";
 
 export async function DELETE(
@@ -13,7 +13,7 @@ export async function DELETE(
     // Two recipes can come from the same post and share one stored video; keep it while any remain.
     if (recipe?.igUrl) {
       const code = shortcode(recipe.igUrl);
-      const stillUsed = (await getRecipes()).some((r) => r.igUrl && shortcode(r.igUrl) === code);
+      const stillUsed = (await getRecipeSummaries()).some((r) => r.igUrl && shortcode(r.igUrl) === code);
       if (!stillUsed) await removeCachedVideo(recipe.igUrl);
     }
     return NextResponse.json({ ok: true });

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import type { Recipe } from "@/lib/types";
+import type { RecipeSummary } from "@/lib/types";
 
 // ── Extract screen ────────────────────────────────────────────────────────────
 
@@ -92,7 +92,7 @@ function ExtractScreen({ onQueued }: { onQueued: () => void }) {
 // ── Saved Recipes screen ──────────────────────────────────────────────────────
 
 function RecipesScreen() {
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [jobs, setJobs] = useState<
     { id: string; url: string; status: "working" | "error"; error?: string; attempts: number; retrying?: boolean }[]
@@ -202,14 +202,14 @@ function RecipesScreen() {
       )}
       <ul className="divide-y divide-gray-100 px-4">
         {recipes.map((r) => {
-          const thumb = r.stepFrames?.[0];
           return (
             <li key={r.id}>
               <Link href={`/recipes/${r.id}`} className="w-full flex items-center gap-3 py-3 text-left">
-                {thumb ? (
+                {r.hasThumb ? (
                   <img
-                    src={`data:image/jpeg;base64,${thumb}`}
+                    src={`/api/recipes/${r.id}/thumb`}
                     alt=""
+                    loading="lazy"
                     className="w-16 h-16 rounded-xl object-cover shrink-0"
                   />
                 ) : (
@@ -218,7 +218,7 @@ function RecipesScreen() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium leading-snug">{r.title}</p>
                   <p className="text-xs text-gray-400 mt-0.5">
-                    {r.ingredients.length} ingredients · {r.steps.length} steps · {r.savedAt}
+                    {r.ingredientCount} ingredients · {r.stepCount} steps · {r.savedAt}
                   </p>
                 </div>
                 <span className="text-gray-300 shrink-0">›</span>
