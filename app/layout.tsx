@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Cook",
-  description: "Turn any Instagram cooking video into a recipe.",
+  description: "Turn any Instagram or YouTube cooking video into a recipe.",
   // Installed to the iOS home screen, this opens full-screen without browser chrome.
   appleWebApp: {
     capable: true,

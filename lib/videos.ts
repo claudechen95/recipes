@@ -1,4 +1,8 @@
 import { deleteVideo, getVideo, hasVideo as isStored, playUrl, putVideo } from "./s3";
+import { mkdtemp, readFile, rm } from "fs/promises";
+import { tmpdir } from "os";
+import path from "path";
+import { isYouTube, shortcode } from "./links";
 import { cookieArgs, friendlyError, probePost, runYtDlp, spawnErrorMessage } from "@/lib/ytdlp";
 
 // Pre-merged mp4, sorted to prefer h264/aac so the <video> element can decode it
@@ -25,16 +29,41 @@ function pickVideoItem(meta: { _type?: string; entries?: unknown[] }): { index: 
   return found === -1 ? null : { index: found + 1 };
 }
 
-
-/** The post's shortcode, which names its cached video. Null if it isn't a post URL. */
-export function shortcode(url: string): string | null {
-  const m = url.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reels?|tv)\/([\w-]+)/);
-  return m ? m[1] : null;
-}
+export { findVideoLink, shortcode } from "./links";
 
 export type DownloadResult =
   | { ok: true; video: Buffer<ArrayBuffer> }
   | { ok: false; error: string; status: number };
+
+// h264 up to 720p plus m4a audio, merged to mp4: plays in every browser, and the
+// frames are plenty sharp without pulling a 4K file.
+const YOUTUBE_FORMAT = "bv*[vcodec^=avc1][height<=720]+ba[ext=m4a]/b[ext=mp4]/b";
+
+async function downloadYouTube(url: string): Promise<DownloadResult> {
+  const dir = await mkdtemp(path.join(tmpdir(), "yt-"));
+  try {
+    const dl = await runYtDlp([
+      ...cookieArgs(),
+      "--no-playlist",
+      "-f",
+      YOUTUBE_FORMAT,
+      "--merge-output-format",
+      "mp4",
+      "--no-warnings",
+      "--no-progress",
+      "-o",
+      path.join(dir, "video.%(ext)s"),
+      url,
+    ]);
+    if (dl.code !== 0) return { ok: false, error: friendlyError(dl.stderr), status: 422 };
+    const video = await readFile(path.join(dir, "video.mp4"));
+    return video.length
+      ? { ok: true, video: video as Buffer<ArrayBuffer> }
+      : { ok: false, error: "Couldn't download the video.", status: 422 };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
 async function downloadViaYtDlp(url: string): Promise<DownloadResult> {
   try {
@@ -50,6 +79,10 @@ async function downloadViaYtDlp(url: string): Promise<DownloadResult> {
     if (!target) {
       return { ok: false, error: "That post has no video - it looks like photos only.", status: 422 };
     }
+
+    // YouTube only serves video and audio as separate streams, which can't be merged
+    // onto stdout, so it goes through a temp file instead.
+    if (isYouTube(url)) return await downloadYouTube(url);
 
     // Pass 2: stream the chosen item.
     const selection = target.index === null ? ["--no-playlist"] : ["-I", String(target.index)];
@@ -88,7 +121,7 @@ async function downloadViaApi(url: string): Promise<DownloadResult> {
     if (!res.ok || data.ok === false) {
       return { ok: false, error: "Couldn't fetch that post. It may be private.", status: 422 };
     }
-    const link = findVideoLink(data);
+    const link = findDownloadLink(data);
     if (!link) return { ok: false, error: "That post has no video - it looks like photos only.", status: 422 };
 
     const file = await fetch(link, { signal: AbortSignal.timeout(45_000) });
@@ -102,12 +135,12 @@ async function downloadViaApi(url: string): Promise<DownloadResult> {
 }
 
 /** The first video's direct link, whether the response is one item or a carousel. */
-function findVideoLink(node: unknown): string | null {
+function findDownloadLink(node: unknown): string | null {
   if (!node || typeof node !== "object") return null;
   const o = node as Record<string, unknown>;
   if (o.type === "video" && typeof o.download_url === "string") return o.download_url;
   for (const child of Object.values(o)) {
-    const found = Array.isArray(child) ? child.map(findVideoLink).find(Boolean) : findVideoLink(child);
+    const found = Array.isArray(child) ? child.map(findDownloadLink).find(Boolean) : findDownloadLink(child);
     if (found) return found;
   }
   return null;
@@ -124,7 +157,7 @@ export async function downloadPost(url: string): Promise<DownloadResult> {
 /** Keep a copy for playback. Best effort: a storage hiccup must not fail an extraction. */
 export async function cacheVideo(url: string, video: Buffer): Promise<void> {
   const code = shortcode(url);
-  if (!code) return;
+  if (!code || isYouTube(url)) return; // only used for in-app playback, which YouTube doesn't get
   try {
     await putVideo(code, video);
   } catch (err) {
@@ -145,7 +178,7 @@ const inflight = new Map<string, Promise<DownloadResult>>();
  */
 export async function playbackUrl(url: string): Promise<{ url: string } | { error: string; status: number }> {
   const code = shortcode(url);
-  if (!code) return { error: "Invalid Instagram URL", status: 400 };
+  if (!code) return { error: "Invalid Instagram or YouTube URL", status: 400 };
   if (await isStored(code)) return { url: await playUrl(code) };
 
   let job = inflight.get(code);
@@ -165,7 +198,7 @@ export async function playbackUrl(url: string): Promise<{ url: string } | { erro
 /** The video's bytes, from storage if we have it, else downloaded now (and stored). */
 export async function videoBytes(url: string): Promise<{ video: Buffer } | { error: string; status: number }> {
   const code = shortcode(url);
-  if (!code) return { error: "Invalid Instagram URL", status: 400 };
+  if (!code) return { error: "Invalid Instagram or YouTube URL", status: 400 };
   const stored = await getVideo(code);
   if (stored) return { video: stored };
   const r = await downloadPost(url);

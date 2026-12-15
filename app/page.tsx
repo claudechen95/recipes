@@ -3,12 +3,13 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import type { RecipeSummary } from "@/lib/types";
+import { findVideoLink } from "@/lib/links";
 
 // ── Extract screen ────────────────────────────────────────────────────────────
 
-// Pull the first Instagram post link out of whatever was pasted or shared.
+// Pull the first Instagram or YouTube link out of whatever was pasted or shared.
 function findPostLink(text: string): string | null {
-  return text.match(/https?:\/\/(?:www\.)?instagram\.com\/[^\s]+/)?.[0] ?? null;
+  return findVideoLink(text);
 }
 
 function ExtractScreen({ onQueued }: { onQueued: () => void }) {
@@ -58,7 +59,7 @@ function ExtractScreen({ onQueued }: { onQueued: () => void }) {
     <div className="flex flex-col items-center justify-center h-full px-6 gap-6">
       <div className="text-center">
         <h1 className="text-2xl font-bold">Cook</h1>
-        <p className="text-gray-500 text-sm mt-1">Turn any Instagram cooking video into a recipe.</p>
+        <p className="text-gray-500 text-sm mt-1">Turn any Instagram or YouTube cooking video into a recipe.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="w-full space-y-3">

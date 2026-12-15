@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { listJobs, putJob, type Job } from "@/lib/kv";
 import { runJob } from "@/lib/job";
-import { shortcode } from "@/lib/videos";
+import { findVideoLink, shortcode } from "@/lib/videos";
 import { allowQueue, QUEUE_PER_DAY } from "@/lib/ratelimit";
 
 // The job runs after the response is sent, and can take a minute or two.
@@ -11,10 +11,9 @@ export const maxDuration = 300;
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   // A share can wrap the link in other text ("Check this out https://..."); keep just the link.
-  const url =
-    typeof body.url === "string" ? body.url.match(/https?:\/\/(?:www\.)?instagram\.com\/[^\s]+/)?.[0] : undefined;
+  const url = typeof body.url === "string" ? findVideoLink(body.url) : null;
   const code = url ? shortcode(url) : null;
-  if (!url || !code) return NextResponse.json({ error: "Invalid Instagram URL" }, { status: 400 });
+  if (!url || !code) return NextResponse.json({ error: "Invalid Instagram or YouTube URL" }, { status: 400 });
 
   if (!(await allowQueue())) {
     return NextResponse.json({ error: `Daily limit of ${QUEUE_PER_DAY} links reached. Try again tomorrow.` }, { status: 429 });

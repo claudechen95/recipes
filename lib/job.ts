@@ -24,7 +24,7 @@ async function pipeline(url: string): Promise<void> {
   const got = await videoBytes(url);
   if ("error" in got) {
     // Retrying a post with no video, or a bad link, can never help.
-    if (/photos only|Invalid Instagram/i.test(got.error)) throw new PermanentError(got.error);
+    if (/photos only|Invalid Instagram or YouTube/i.test(got.error)) throw new PermanentError(got.error);
     throw new Error(got.error);
   }
   const frames = await grabFrames(got.video);

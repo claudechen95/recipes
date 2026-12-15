@@ -22,7 +22,8 @@ export function cookieArgs(): string[] {
 
 export function runYtDlp(args: string[]): Promise<YtDlpResult> {
   return new Promise((resolve, reject) => {
-    const proc = spawn(YT_DLP, args);
+    // YouTube extraction needs a JS runtime; the one running this server will do.
+    const proc = spawn(YT_DLP, ["--js-runtimes", `node:${process.execPath}`, ...args]);
     const chunks: Buffer[] = [];
     let stderr = "";
 
@@ -70,12 +71,12 @@ export function friendlyError(stderr: string): string {
     return "Couldn't open that post. It may be private or deleted, or the link may be wrong.";
   }
   if (s.includes("login required") || s.includes("rate-limit") || s.includes("429")) {
-    return "Instagram wants a login for this post - it may be private, or this machine may be temporarily rate-limited. Try again in a few minutes.";
+    return "The site wants a login for this video - it may be private or age-restricted, or this machine may be temporarily rate-limited. Try again in a few minutes.";
   }
   if (s.includes("unsupported url")) {
-    return "That doesn't look like a link to an Instagram post.";
+    return "That doesn't look like a link to an Instagram or YouTube video.";
   }
-  return "Could not read that post. If this keeps happening, Instagram has likely changed - running `yt-dlp -U` usually fixes it.";
+  return "Could not read that post. If this keeps happening, the site has likely changed - running `yt-dlp -U` usually fixes it.";
 }
 
 export function spawnErrorMessage(err: unknown): string {

@@ -1,6 +1,6 @@
 # Recipes — Claude Code Context
 
-Instagram video → recipe converter. Next.js 16 app router, deployed on Vercel.
+Instagram / YouTube video → recipe converter. Next.js 16 app router, deployed on Vercel.
 
 ## Stack
 - **Framework:** Next.js 16 (App Router), TypeScript
@@ -36,6 +36,11 @@ Instagram video → recipe converter. Next.js 16 app router, deployed on Vercel.
 - Instagram posts can be carousels mixing video and photos, so the video is not always
   the first item. Both routes probe metadata first and select the first item that has
   video formats.
+
+- YouTube links (watch, youtu.be, shorts) are accepted too. They are rewritten to the plain
+  watch URL, cached under a `yt-<id>` key, and downloaded as separate video + audio streams
+  merged to mp4 via a temp file (needs ffmpeg). The hosted downloader is Instagram-specific,
+  so YouTube works wherever yt-dlp runs (the Mac) and is unverified on Vercel.
 
 ## Required env vars (.env.local)
 ```

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Recipe, Ingredient } from "@/lib/types";
+import { isYouTube } from "@/lib/links";
 
 // ── Lazy-loaded base64 image ──────────────────────────────────────────────────
 
@@ -146,7 +147,7 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
 
       {/* Tabs */}
       <div className="flex border-b border-gray-100">
-        {(recipe.igUrl ? (["ingredients", "steps", "video"] as const) : (["ingredients", "steps"] as const)).map((t) => (
+        {(recipe.igUrl && !isYouTube(recipe.igUrl) ? (["ingredients", "steps", "video"] as const) : (["ingredients", "steps"] as const)).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
