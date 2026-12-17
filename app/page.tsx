@@ -5,14 +5,14 @@ import Link from "next/link";
 import type { RecipeSummary } from "@/lib/types";
 import { findVideoLink } from "@/lib/links";
 
-// ── Extract screen ────────────────────────────────────────────────────────────
+// ── Add form ────────────────────────────────────────────────────────────
 
 // Pull the first Instagram or YouTube link out of whatever was pasted or shared.
 function findPostLink(text: string): string | null {
   return findVideoLink(text);
 }
 
-function ExtractScreen({ onQueued }: { onQueued: () => void }) {
+function AddForm({ onQueued }: { onQueued: () => void }) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -56,13 +56,11 @@ function ExtractScreen({ onQueued }: { onQueued: () => void }) {
   }, []);
 
   return (
-    <div className="flex flex-col items-center justify-center h-full px-6 gap-6">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold">Cook</h1>
-        <p className="text-gray-500 text-sm mt-1">Turn any Instagram or YouTube cooking video into a recipe.</p>
-      </div>
+    <div className="px-4 pt-5 pb-3">
+      <h1 className="text-2xl font-bold">Cook</h1>
+      <p className="text-gray-500 text-sm mt-1">Turn any Instagram or YouTube cooking video into a recipe.</p>
 
-      <form onSubmit={handleSubmit} className="w-full space-y-3">
+      <form onSubmit={handleSubmit} className="mt-4 space-y-3">
         <input
           type="url"
           value={url}
@@ -82,7 +80,7 @@ function ExtractScreen({ onQueued }: { onQueued: () => void }) {
       </form>
 
       {errorMsg && (
-        <div className="w-full text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+        <div className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
           {errorMsg}
         </div>
       )}
@@ -90,9 +88,9 @@ function ExtractScreen({ onQueued }: { onQueued: () => void }) {
   );
 }
 
-// ── Saved Recipes screen ──────────────────────────────────────────────────────
+// ── Home ───────────────────────────────────────────────────────────────────────
 
-function RecipesScreen() {
+export default function Home() {
   const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [jobs, setJobs] = useState<
@@ -130,12 +128,13 @@ function RecipesScreen() {
     await fetch(`/api/jobs/${id}`, { method: "DELETE" });
   }
 
-  if (loading) {
-    return (
-      <div className="overflow-y-auto h-full">
-        <div className="px-4 pt-5 pb-2">
-          <div className="h-7 w-32 bg-gray-100 rounded-lg animate-pulse" />
-        </div>
+  return (
+    <div className="max-w-lg mx-auto min-h-[100dvh]">
+      <AddForm onQueued={() => void load()} />
+      <div className="px-4 pt-2 pb-2">
+        <h2 className="text-xl font-bold">My Recipes</h2>
+      </div>
+      {loading && (
         <ul className="divide-y divide-gray-100 px-4">
           {[1, 2, 3].map((i) => (
             <li key={i} className="flex items-center gap-3 py-3">
@@ -147,24 +146,10 @@ function RecipesScreen() {
             </li>
           ))}
         </ul>
-      </div>
-    );
-  }
-
-  if (recipes.length === 0 && jobs.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full text-center px-6 gap-2">
-        <p className="text-gray-400 text-sm">No saved recipes yet.</p>
-        <p className="text-gray-300 text-xs">Extract one and it saves here.</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="overflow-y-auto h-full">
-      <div className="px-4 pt-5 pb-2">
-        <h2 className="text-xl font-bold">My Recipes</h2>
-      </div>
+      )}
+      {!loading && recipes.length === 0 && jobs.length === 0 && (
+        <p className="text-gray-400 text-sm text-center py-10">No saved recipes yet.</p>
+      )}
       {jobs.length > 0 && (
         <ul className="px-4 pb-2 space-y-2">
           {jobs.map((j) => {
@@ -228,47 +213,6 @@ function RecipesScreen() {
           );
         })}
       </ul>
-    </div>
-  );
-}
-
-// ── Root ──────────────────────────────────────────────────────────────────────
-
-type Tab = "extract" | "recipes";
-
-export default function Home() {
-  const [tab, setTab] = useState<Tab>("extract");
-
-  // Back from a recipe page lands on the list: /?tab=recipes
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "recipes") {
-      setTab("recipes");
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-  }, []);
-
-  return (
-    <div className="max-w-lg mx-auto">
-      {/* Screen — full viewport minus nav height (56px) */}
-      <div className="h-[100dvh] pb-14 overflow-hidden">
-        {tab === "extract" ? <ExtractScreen onQueued={() => setTab("recipes")} /> : <RecipesScreen />}
-      </div>
-
-      {/* Bottom nav — fixed to viewport bottom */}
-      <nav className="fixed bottom-0 inset-x-0 max-w-lg mx-auto flex border-t border-gray-200 bg-white" style={{paddingBottom: "env(safe-area-inset-bottom)"}}>
-        {(["extract", "recipes"] as Tab[]).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`flex-1 flex flex-col items-center gap-0.5 py-3 text-[11px] font-medium transition-colors ${
-              tab === t ? "text-black" : "text-gray-400"
-            }`}
-          >
-            <span className="text-lg leading-none">{t === "extract" ? "✦" : "≡"}</span>
-            <span className="capitalize">{t === "extract" ? "Extract" : "Recipes"}</span>
-          </button>
-        ))}
-      </nav>
     </div>
   );
 }

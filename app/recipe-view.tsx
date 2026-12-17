@@ -126,17 +126,17 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
   async function handleDelete() {
     setDeleting(true);
     const res = await fetch(`/api/recipes/${recipe.id}`, { method: "DELETE" });
-    if (res.ok) router.replace("/?tab=recipes");
+    if (res.ok) router.replace("/");
     else setDeleting(false);
   }
 
-  const [tab, setTab] = useState<"ingredients" | "steps" | "video">("ingredients");
+  const hasVideo = !!recipe.igUrl && !isYouTube(recipe.igUrl);
 
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="px-4 pt-4 pb-3 border-b border-gray-100">
-        <Link href="/?tab=recipes" className="text-sm text-gray-400 mb-2 flex items-center gap-1">
+        <Link href="/" className="text-sm text-gray-400 mb-2 flex items-center gap-1">
           ← Back
         </Link>
         <h2 className="text-lg font-bold leading-snug">{recipe.title}</h2>
@@ -145,32 +145,19 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
         </p>
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-gray-100">
-        {(recipe.igUrl && !isYouTube(recipe.igUrl) ? (["ingredients", "steps", "video"] as const) : (["ingredients", "steps"] as const)).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`flex-1 py-2.5 text-sm font-medium capitalize transition-colors ${
-              tab === t ? "text-black border-b-2 border-black" : "text-gray-400"
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto px-4 py-4">
-        {tab === "ingredients" ? (
+      {/* Content: video, ingredients, steps in one scroll */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-8">
+        {hasVideo && <VideoPlayer igUrl={recipe.igUrl} />}
+        <section>
+          <h3 className="text-base font-bold mb-1">Ingredients</h3>
           <IngredientList ingredients={recipe.ingredients} />
-        ) : tab === "steps" ? (
+        </section>
+        <section>
+          <h3 className="text-base font-bold mb-3">Steps</h3>
           <StepList steps={recipe.steps} stepFrames={recipe.stepFrames} />
-        ) : (
-          <VideoPlayer igUrl={recipe.igUrl} />
-        )}
+        </section>
         {recipe.notes && (
-          <div className="mt-4 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-sm text-amber-800">
+          <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-sm text-amber-800">
             <span className="font-medium">Notes: </span>
             {recipe.notes}
           </div>
